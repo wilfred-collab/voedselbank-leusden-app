@@ -1,0 +1,218 @@
+:root {
+  /* Huisstijl Voedselbank Leusden (uit het logo) */
+  --ink: #1d1d1b;
+  --muted: #5f5f5c;
+  --bg: #faf7f3;
+  --card: #ffffff;
+  --line: #e4ddd5;
+  --primary: #ee7203;
+  --primary-dark: #c95f00;
+  --primary-soft: #fdebd9;
+  --accent: #c95f00;
+  --ok: #2e7d4f;
+  --ok-soft: #e4f2e9;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic", sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+.topbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 16px;
+  padding-top: max(10px, env(safe-area-inset-top));
+  background: #fff; color: var(--ink);
+  border-bottom: 4px solid var(--primary);
+}
+.brand-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.logo { height: 40px; width: auto; display: block; }
+.brand-right { display: flex; align-items: center; gap: 10px; }
+.home-btn { border-color: var(--primary) !important; color: var(--primary-dark) !important; }
+.brand { font-weight: 700; font-size: 15px; color: var(--primary-dark); white-space: nowrap; }
+.topbar-actions { display: flex; gap: 8px; }
+
+main { max-width: 760px; margin: 0 auto; padding: 16px 16px 120px; }
+
+button {
+  font: inherit; cursor: pointer;
+  border-radius: 12px; border: 2px solid transparent;
+  padding: 12px 18px; min-height: 52px;
+}
+button.ghost {
+  background: #fff; color: var(--ink); border-color: var(--line); font-weight: 700;
+  min-height: 40px; padding: 6px 12px; font-size: 15px;
+}
+.btn-primary { background: var(--primary); color: #fff; font-weight: 700; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-secondary { background: var(--primary-soft); color: var(--ink); border-color: var(--primary-soft); font-weight: 700; }
+.btn-outline { background: var(--card); color: var(--ink); border-color: var(--line); }
+.btn-warn { background: var(--ink); color: #fff; font-weight: 700; }
+.warn-nl { font-weight: 400; opacity: .85; }
+button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.lang-btn:hover, .topic-btn:hover, .mode-btn:hover, .answer-btn:hover { border-color: var(--primary); }
+
+h1 { font-size: 24px; margin: 8px 0 16px; }
+.hint { color: var(--muted); font-size: 15px; }
+
+/* Taalkeuze */
+.lang-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.lang-btn {
+  background: var(--card); border-color: var(--line);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 20px 12px; min-height: 110px;
+}
+.lang-btn .native { font-size: 28px; font-weight: 700; }
+.lang-btn .dutch { font-size: 14px; color: var(--muted); }
+
+/* Kaart met vraag */
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 18px; margin-bottom: 14px;
+}
+.meta { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 14px; margin-bottom: 6px; }
+.link-btn { background: none; border: none; padding: 4px 0; min-height: 36px; color: var(--primary-dark); font-weight: 700; font-size: 15px; text-align: left; }
+button:disabled { opacity: .4; cursor: default; }
+.dutch-text { color: var(--muted); font-size: 16px; margin: 0 0 12px; padding-bottom: 12px; border-bottom: 1px dashed var(--line); }
+.dutch-text b { color: var(--ink); }
+.foreign-text { font-size: 28px; line-height: 1.5; font-weight: 600; margin: 0; }
+.foreign-text[dir="rtl"] { font-size: 30px; text-align: right; }
+
+.speak-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 0; }
+.speak-row button { flex: 1 1 140px; }
+
+.notice { background: #fff8e6; border: 1px solid #f0dca8; border-radius: 10px; padding: 10px 12px; font-size: 15px; margin-top: 12px; }
+
+/* Antwoorden */
+.answers { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.answers.count { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+.answer-btn { background: var(--card); border-color: var(--line); font-size: 20px; }
+.answer-btn[dir="rtl"] { font-size: 22px; }
+.answer-btn .nl { display: block; font-size: 13px; color: var(--muted); }
+.answer-btn.selected { background: var(--ok-soft); border-color: var(--ok); }
+
+.answer-box {
+  margin-top: 12px; padding: 12px 14px; border-radius: 10px;
+  background: var(--ok-soft); color: var(--ok); font-weight: 700;
+}
+.answer-box.empty { background: #f0f2f1; color: var(--muted); font-weight: 400; }
+.answer-box.alert { background: #fff4ea; color: var(--accent); }
+
+/* Navigatie onderaan */
+.navbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  background: var(--card); border-top: 1px solid var(--line);
+  padding: 10px 16px; padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+.navbar-inner { max-width: 760px; margin: 0 auto; display: flex; gap: 10px; }
+.navbar-inner button { flex: 1; }
+
+/* Onderwerpen */
+.topic-list { display: grid; gap: 10px; }
+.topic-btn {
+  background: var(--card); border-color: var(--line);
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left;
+}
+.topic-btn .t-nl { font-weight: 700; }
+.topic-btn .t-for { color: var(--muted); }
+.topic-btn .count { font-size: 14px; color: var(--muted); white-space: nowrap; }
+
+/* Hulpzinnen */
+.overlay {
+  position: fixed; inset: 0; z-index: 10;
+  background: rgba(29,29,27,.55);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.overlay[hidden] { display: none; }
+.sheet {
+  background: var(--bg); width: 100%; max-width: 760px; max-height: 88vh; overflow: auto;
+  border-radius: 18px 18px 0 0; padding: 16px;
+}
+.sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.sheet-head h2 { margin: 0; font-size: 20px; }
+.phrase-btn { width: 100%; text-align: left; background: var(--card); border-color: var(--line); margin-bottom: 8px; }
+.big-phrase { font-size: 30px; font-weight: 600; margin: 8px 0; }
+.big-phrase[dir="rtl"] { text-align: right; }
+
+.draft-label {
+  display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .03em;
+  color: var(--accent); border: 1px solid #f1d3b8; background: #fff4ea;
+  padding: 2px 8px; border-radius: 999px; margin-bottom: 12px;
+}
+
+/* Eigen vraag */
+textarea {
+  width: 100%; font: inherit; font-size: 20px; margin-top: 12px;
+  border: 2px solid var(--line); border-radius: 12px; padding: 12px; background: var(--card); color: var(--ink);
+}
+.rec-btn { width: 100%; font-size: 20px; }
+.rec-btn.recording { background: #b3261e; animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: .75; } }
+.topbar-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+/* Startscherm: intake of balie */
+.mode-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.mode-btn {
+  background: var(--card); border-color: var(--line); text-align: left;
+  display: flex; flex-direction: column; gap: 6px; padding: 22px 20px; min-height: 140px;
+  border-left: 8px solid var(--primary);
+}
+.mode-title { font-size: 28px; font-weight: 700; }
+.mode-sub { font-size: 16px; color: var(--muted); }
+
+/* Naam typen aan de balie */
+.name-input {
+  width: 100%; font: inherit; font-size: 26px; padding: 14px; margin-top: 4px;
+  border: 3px solid var(--primary); border-radius: 12px; background: #fff; color: var(--ink);
+}
+.name-big { font-size: 40px; font-weight: 700; letter-spacing: .04em; margin: 14px 0 6px; min-height: 1.2em; word-break: break-word; }
+
+/* Tolkgesprek */
+.check-row { display: flex; gap: 10px; align-items: center; font-size: 16px; margin-top: 10px; }
+.check-row input { width: 22px; height: 22px; accent-color: var(--primary); }
+.result-box { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.next-btn { font-size: 22px; min-height: 64px; }
+.history-head { font-size: 16px; color: var(--muted); margin: 18px 0 8px; }
+.history-item {
+  display: flex; gap: 12px; justify-content: space-between; align-items: center;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px;
+}
+.history-item .h-nl { font-size: 14px; color: var(--muted); }
+.history-item .h-for { font-size: 20px; font-weight: 600; }
+.history-item .h-for[dir="rtl"] { text-align: right; }
+.history-item button { min-height: 44px; padding: 6px 12px; font-size: 15px; flex: none; }
+
+@media (max-width: 600px) {
+  .topbar { flex-wrap: wrap; }
+  .brand-wrap { width: 100%; justify-content: space-between; }
+  .logo { height: 34px; }
+  .topbar-actions { flex-wrap: nowrap; width: 100%; justify-content: space-between; }
+  button.ghost { padding: 6px 8px; font-size: 14px; flex: 1; }
+}
+
+/* Tolk: wie spreekt er */
+.who-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.who-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: var(--card); border-color: var(--line); min-height: 76px;
+}
+.who-btn .who-main { font-size: 20px; font-weight: 700; }
+.who-btn .who-sub { font-size: 15px; color: var(--muted); }
+.who-btn[data-who="ik"] { border-color: var(--primary); }
+.who-btn[data-who="klant"] { border-color: var(--ink); }
+.who-btn.active[data-who="ik"] { background: var(--primary); color: #fff; }
+.who-btn.active[data-who="klant"] { background: var(--ink); color: #fff; }
+.who-btn.active .who-sub { color: #fff; opacity: .85; }
+.who-btn.recording { animation: pulse 1.2s infinite; }
+.client-said { font-size: 20px; color: var(--muted); margin: 6px 0; }
+.client-said[dir="rtl"] { text-align: right; }
+.history-item .h-who { font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--primary-dark); }
+.history-item.from-client { border-left: 5px solid var(--ink); }
+.history-item.from-client .h-who { color: var(--ink); }
