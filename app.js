@@ -451,196 +451,167 @@
     return translators[key].translate(text);
   }
 
-  // startWho: "ik" of "klant". Als het venster vanuit een vraag wordt geopend
-  // ("Klant antwoordt"), begint de opname van de klant meteen.
+  // ---------- Tolk: twee knoppen ----------
+  // "Ik spreek": u spreekt Nederlands, de app schrijft het op, vertaalt het naar
+  // de taal van de klant en leest het voor.
+  // "Klant spreekt": de klant spreekt in zijn eigen taal, de app toont groot de
+  // Nederlandse vertaling.
+  // startWho "klant": het venster is geopend vanuit een vraag ("Klant antwoordt").
   function showRecorder(startWho) {
     const l = lang();
-    // Op een iPhone werkt de spraakherkenning van de browser NIET als de app via
-    // het icoon op het beginscherm is geopend. Dan gebruiken we de microfoon van
-    // het toetsenbord (dicteren) en tikt u daarna op Vertaal.
+    // Op een iPhone werkt opnemen niet als de app als losse app (zonder Safari)
+    // draait. Dan blijft alleen typen over.
     const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const iosIcon = isIOS && (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches);
     const SR = iosIcon ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
-    let who = "ik";
-    let showingCurrent = false;
     overlay.hidden = false;
     overlay.innerHTML = `
       <div class="sheet" role="dialog" aria-label="Tolk">
         <div class="sheet-head"><h2>Tolk · ${esc(l.dutch)}</h2><button class="btn-outline" data-act="close">Sluiten</button></div>
-        <p class="hint">Tik op wie er gaat praten. De app vertaalt het direct. Laat de klant geen namen, adressen of bedragen inspreken: het geluid gaat voor de herkenning naar Google.</p>
-        <div class="card">
-          <div class="who-row">
-            <button class="who-btn" data-who="ik"><span class="who-main">Ik spreek</span><span class="who-sub">Nederlands</span></button>
-            <button class="who-btn" data-who="klant"><span class="who-main">Klant spreekt</span><span class="who-sub" dir="${l.dir}">${esc(l.name)}</span></button>
-          </div>
-          ${SR ? "" : iosIcon
-            ? `<div class="notice">Op de iPhone werkt de opnameknop niet als de app via het icoon is geopend. Zo spreekt u toch in: tik op wie er praat, tik in het tekstvak en gebruik de <b>microfoon onderaan het toetsenbord</b>. Tik daarna op Vertaal. Voor de klant kiest u eerst met het wereldbolletje op het toetsenbord de taal van de klant.</div>`
-            : `<div class="notice">Inspreken werkt niet in deze browser. Tik op wie er praat en typ de tekst, of gebruik de microfoon van het toetsenbord. Tik daarna op Vertaal.</div>`}
-          <textarea id="rec-text" rows="2" placeholder="Bijvoorbeeld: Eet u graag rijst?"></textarea>
-          <label class="check-row" ${SR ? "" : "hidden"}><input type="checkbox" id="rec-auto" checked> Direct vertalen na het inspreken</label>
+        ${SR ? `<p class="hint">Tik op een knop en spreek. De app schrijft het op, vertaalt het en leest het voor.</p>`
+             : `<div class="notice">${iosIcon
+                 ? "Opnemen kan niet als de app als losse app is geopend. Open de app in Safari, of typ hieronder."
+                 : "Opnemen werkt niet in deze browser. Typ hieronder."}</div>`}
+        <div id="rec-result"></div>
+        <div id="rec-status" class="tolk-status"></div>
+        ${SR ? `<div class="tolk-buttons">
+          <button class="tolk-btn tolk-ik" data-who="ik"><span class="who-main">Ik spreek</span><span class="who-sub">Nederlands</span></button>
+          <button class="tolk-btn tolk-klant" data-who="klant"><span class="who-main">Klant spreekt</span><span class="who-sub" dir="${l.dir}">${esc(l.name)}</span></button>
+        </div>` : ""}
+        <details class="type-box" ${SR ? "" : "open"}>
+          <summary>Typen in plaats van spreken</summary>
+          <textarea id="rec-text" rows="2" placeholder="Typ hier de tekst"></textarea>
           <div class="speak-row">
-            <button class="btn-secondary" data-act="translate">Vertaal</button>
+            <button class="btn-secondary" data-type="ik">Vertaal naar het ${esc(l.dutch)}</button>
+            <button class="btn-secondary" data-type="klant">Vertaal naar het Nederlands</button>
           </div>
-          <div id="rec-status" class="hint"></div>
-          <div id="rec-result"></div>
-        </div>
+        </details>
         <div id="rec-history"></div>
       </div>`;
     overlay.querySelector('[data-act="close"]').onclick = closeOverlay;
     const box = overlay.querySelector("#rec-text");
-    const auto = overlay.querySelector("#rec-auto");
     const result = overlay.querySelector("#rec-result");
     const status = (t) => { overlay.querySelector("#rec-status").textContent = t; };
     const whoBtns = overlay.querySelectorAll("[data-who]");
 
-    function markWho(recording) {
+    function markRecording(who) {
       whoBtns.forEach((b) => {
-        const me = b.dataset.who === who;
-        b.classList.toggle("active", me);
-        b.classList.toggle("recording", me && recording);
-        b.querySelector(".who-main").textContent =
-          me && recording ? "Stop opname" : b.dataset.who === "ik" ? "Ik spreek" : "Klant spreekt";
+        const on = b.dataset.who === who;
+        b.classList.toggle("recording", on);
+        b.querySelector(".who-main").textContent = on ? "Stop" : b.dataset.who === "ik" ? "Ik spreek" : "Klant spreekt";
       });
-      box.dir = who === "klant" ? l.dir : "ltr";
-      box.placeholder = who === "klant" ? "De klant spreekt in zijn eigen taal..." : "Bijvoorbeeld: Eet u graag rijst?";
     }
 
-    // Eerdere zinnen van dit gesprek, nieuwste bovenaan.
-    // Wat nu als resultaat in beeld staat, tonen we hier niet nog eens.
+    // Het laatste resultaat groot in beeld
+    function renderCurrent(c) {
+      if (!c) { result.innerHTML = ""; return; }
+      result.innerHTML = c.who === "klant" ? `
+        <div class="tolk-result from-client">
+          <div class="tolk-label">Klant zegt</div>
+          <p class="big-phrase" lang="nl">${esc(c.nl)}</p>
+          <p class="client-said" dir="${l.dir}" lang="${l.code}">${esc(c.tr)}</p>
+        </div>` : `
+        <div class="tolk-result">
+          <div class="tolk-label">U zei: ${esc(c.nl)}</div>
+          <p class="big-phrase" dir="${l.dir}" lang="${l.code}">${esc(c.tr)}</p>
+          <button class="btn-secondary" data-act="again">Nog eens voorlezen</button>
+        </div>`;
+      const again = result.querySelector('[data-act="again"]');
+      if (again) again.onclick = () => ttsSpeak(c.tr, false);
+    }
+
+    // Eerdere zinnen, nieuwste bovenaan (zonder de zin die nu groot in beeld staat)
     function renderHistory() {
       const h = overlay.querySelector("#rec-history");
-      const skip = showingCurrent ? 1 : 0;
-      if (state.convo.length <= skip) { h.innerHTML = ""; return; }
+      if (state.convo.length < 2) { h.innerHTML = ""; return; }
       h.innerHTML = `<h3 class="history-head">Eerder in dit gesprek</h3>` +
-        state.convo.slice(skip).map((c, i) => `
+        state.convo.slice(1).map((c, i) => `
           <div class="history-item ${c.who === "klant" ? "from-client" : ""}">
             <div>
               <div class="h-who">${c.who === "klant" ? "Klant" : "U"}</div>
               <div class="h-nl">${esc(c.nl)}</div>
               <div class="h-for" dir="${l.dir}" lang="${l.code}">${esc(c.tr)}</div>
             </div>
-            ${c.who === "klant" ? "" : `<button class="btn-outline" data-again="${i + skip}">Nog eens</button>`}
+            ${c.who === "klant" ? "" : `<button class="btn-outline" data-again="${i + 1}">Nog eens</button>`}
           </div>`).join("");
       h.querySelectorAll("[data-again]").forEach((b) =>
         b.addEventListener("click", () => ttsSpeak(state.convo[+b.dataset.again].tr, false)));
     }
 
-    function startRec(w) {
-      if (recognition) { recognition.stop(); return; }
-      if (!SR) {
-        // Geen opnameknop: alleen de richting kiezen en het tekstvak klaarzetten.
-        if (showingCurrent || w !== who) { box.value = ""; result.innerHTML = ""; showingCurrent = false; renderHistory(); }
-        who = w; markWho(false); box.focus();
-        status(who === "klant" ? "Laat de klant typen of inspreken via het toetsenbord. Tik daarna op Vertaal." : "Typ of spreek in via het toetsenbord. Tik daarna op Vertaal.");
-        return;
-      }
-      stopAll();
-      // Na een vertaling, of bij wisselen van spreker, begint u met een leeg veld.
-      if (showingCurrent || w !== who) {
-        box.value = ""; result.innerHTML = ""; showingCurrent = false; renderHistory();
-      }
-      who = w;
-      let hadError = false, started = false, stuck = false;
-      recognition = new SR();
-      recognition.onstart = () => { started = true; };
-      recognition.lang = who === "klant" ? l.listen : "nl-NL";
-      recognition.interimResults = true;
-      recognition.continuous = false;
-      const before = box.value ? box.value.trim() + " " : "";
-      recognition.onresult = (e) => {
-        let t = "";
-        for (const r of e.results) t += r[0].transcript;
-        box.value = before + t;
-      };
-      recognition.onerror = (e) => {
-        hadError = true;
-        if (stuck) return;
-        status(e.error === "not-allowed" || e.error === "service-not-allowed" ? "Inspreken is op dit toestel niet toegestaan. Geef de browser toestemming voor de microfoon, of gebruik de microfoon van het toetsenbord en tik daarna op Vertaal."
-             : e.error === "no-speech" ? "Er werd niets gehoord. Probeer het nog eens."
-             : e.error === "language-not-supported" ? "Deze browser kan deze taal niet herkennen. Typ de tekst."
-             : e.error === "aborted" ? ""
-             : "Opnemen lukte niet (" + e.error + ").");
-      };
-      recognition.onend = () => {
-        recognition = null;
-        markWho(false);
-        if (!hadError && auto.checked && box.value.trim()) translate();
-      };
-      const rec = recognition;
-      try { rec.start(); } catch (e) { recognition = null; status("Inspreken start niet op dit toestel. Typ de tekst of gebruik de microfoon van het toetsenbord."); box.focus(); return; }
-      // Start de opname na 4 seconden nog steeds niet, dan melden we dat in plaats van stil te blijven.
-      setTimeout(() => {
-        if (!started && recognition === rec) {
-          stuck = true; rec.abort(); recognition = null; markWho(false);
-          status("Inspreken start niet op dit toestel. Typ de tekst of gebruik de microfoon van het toetsenbord. Tik daarna op Vertaal.");
-          box.focus();
-        }
-      }, 4000);
-      markWho(true);
-      status(who === "klant" ? "De klant kan nu spreken..." : "Spreek nu uw vraag in...");
-    }
-
-    async function translate() {
-      const text = box.value.trim();
-      if (!text) { status("Spreek eerst iets in of typ het."); return; }
-      if (recognition) recognition.stop();
-      const fromClient = who === "klant";
+    async function doTranslate(text, who) {
+      text = text.trim();
+      if (!text) { status("Er is niets om te vertalen."); return; }
       status("Bezig met vertalen...");
       try {
-        const out = fromClient
+        const out = who === "klant"
           ? await translateText(text, l.code, "nl", status)
           : await translateText(text, "nl", l.code, status);
         status("");
-        // In de geschiedenis staat altijd het Nederlands (nl) en de taal van de klant (tr).
-        state.convo.unshift(fromClient ? { who: "klant", nl: out, tr: text } : { who: "ik", nl: text, tr: out });
-        showingCurrent = true; renderHistory();
-        const hasV = canSpeak();
-        const nextRow = `
-          <div class="speak-row">
-            <button class="btn-primary next-btn" data-next="ik">Volgende vraag</button>
-            <button class="btn-secondary next-btn" data-next="klant">Klant antwoordt</button>
-          </div>`;
-        result.innerHTML = fromClient ? `
-          <div class="result-box">
-            <span class="draft-label">KLANT ZEGT · LIVE VERTALING · NIET GECONTROLEERD</span>
-            <p class="client-said" dir="${l.dir}" lang="${l.code}">${esc(text)}</p>
-            <p class="big-phrase" lang="nl">${esc(out)}</p>
-            ${nextRow}
-          </div>` : `
-          <div class="result-box">
-            <span class="draft-label">LIVE VERTALING · NIET GECONTROLEERD</span>
-            <p class="big-phrase" dir="${l.dir}" lang="${l.code}">${esc(out)}</p>
-            ${hasV ? `<div class="speak-row">
-              <button class="btn-secondary" data-rs="normal">Nog eens voorlezen</button>
-              <button class="btn-secondary" data-rs="slow">Herhaal langzaam</button>
-            </div>` : `<div class="notice">Op dit toestel is geen voorleesstem voor ${esc(l.dutch)}. Laat de tekst lezen.</div>`}
-            ${nextRow}
-          </div>`;
-        result.querySelectorAll("[data-rs]").forEach((x) =>
-          x.addEventListener("click", () => ttsSpeak(out, x.dataset.rs === "slow")));
-        result.querySelectorAll("[data-next]").forEach((x) =>
-          x.addEventListener("click", () => startRec(x.dataset.next)));
-        if (!fromClient && hasV) ttsSpeak(out, false);
+        const c = who === "klant" ? { who, nl: out, tr: text } : { who, nl: text, tr: out };
+        state.convo.unshift(c);
+        renderCurrent(c); renderHistory();
+        if (who === "ik") ttsSpeak(out, false);
       } catch (err) {
         status(err.message === "offline" || err.message === "dienst-onbereikbaar"
-          ? "Vertalen lukte niet. Voor de tolk is internet nodig. Controleer de verbinding en probeer het opnieuw."
+          ? "Vertalen lukte niet. Voor de tolk is internet nodig."
           : err.message === "limiet"
-          ? "De gratis vertaallimiet voor vandaag is op. Gebruik de vaste vragen of probeer het morgen weer."
+          ? "De gratis vertaallimiet voor vandaag is op."
           : err.message === "te-lang"
-          ? "Deze tekst is te lang om in één keer te vertalen. Spreek een kortere zin in."
-          : "Vertalen lukte niet. Probeer het opnieuw of gebruik de vaste vragen.");
+          ? "Te lang. Spreek een kortere zin in."
+          : "Vertalen lukte niet. Probeer het opnieuw.");
       }
     }
 
-    whoBtns.forEach((b) => (b.onclick = () => { unlockSpeech(); startRec(b.dataset.who); }));
-    overlay.querySelector('[data-act="translate"]').onclick = () => { unlockSpeech(); translate(); };
+    function startRec(who) {
+      if (recognition) { recognition.stop(); return; }   // tweede tik = stoppen
+      stopAll();
+      let heard = "", started = false, stuck = false, failed = false;
+      const rec = recognition = new SR();
+      rec.lang = who === "klant" ? l.listen : "nl-NL";
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.onstart = () => { started = true; };
+      rec.onresult = (e) => {
+        heard = "";
+        for (const r of e.results) heard += r[0].transcript;
+        status((who === "klant" ? "Klant: " : "U: ") + heard);
+      };
+      rec.onerror = (e) => {
+        failed = true;
+        if (stuck || e.error === "aborted") return;
+        status(e.error === "no-speech" ? "Er werd niets gehoord. Tik nog eens en spreek."
+             : e.error === "not-allowed" || e.error === "service-not-allowed" ? "Geef de app toestemming om de microfoon te gebruiken."
+             : e.error === "language-not-supported" ? "Deze taal kan dit toestel niet herkennen. Typ de tekst."
+             : "Opnemen lukte niet. Probeer het opnieuw.");
+      };
+      rec.onend = () => {
+        if (recognition === rec) recognition = null;
+        markRecording(null);
+        if (!failed && heard.trim()) doTranslate(heard, who);
+      };
+      try { rec.start(); } catch (e) { recognition = null; status("Opnemen start niet. Typ de tekst."); return; }
+      // Start de opname niet binnen 4 seconden, dan zeggen we dat in plaats van stil te blijven.
+      setTimeout(() => {
+        if (!started && recognition === rec) {
+          stuck = true; rec.abort(); recognition = null; markRecording(null);
+          status("Opnemen start niet op dit toestel. Gebruik Typen in plaats van spreken.");
+        }
+      }, 4000);
+      markRecording(who);
+      status(who === "klant" ? "De klant kan nu spreken..." : "Spreek nu...");
+    }
+
     // Elke tik in het tolkvenster geeft het voorlezen vrij (nodig op de iPhone).
     overlay.addEventListener("touchend", unlockSpeech, { passive: true });
     overlay.addEventListener("click", unlockSpeech);
-    markWho(false);
-    renderHistory();
-    if (startWho === "klant") startRec("klant");
-    else if (!SR) box.focus();
+    whoBtns.forEach((b) => (b.onclick = () => { unlockSpeech(); startRec(b.dataset.who); }));
+    overlay.querySelectorAll("[data-type]").forEach((b) => (b.onclick = () => {
+      unlockSpeech();
+      const t = box.value; box.value = "";
+      doTranslate(t, b.dataset.type);
+    }));
+    renderCurrent(state.convo[0]); renderHistory();
+    if (startWho === "klant" && SR) startRec("klant");
   }
 
   function closeOverlay() {

@@ -216,3 +216,23 @@ textarea {
 .history-item .h-who { font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--primary-dark); }
 .history-item.from-client { border-left: 5px solid var(--ink); }
 .history-item.from-client .h-who { color: var(--ink); }
+
+/* Tolk, vereenvoudigd: twee grote knoppen */
+.tolk-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 14px; }
+.tolk-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 120px; color: #fff; border: none;
+}
+.tolk-btn .who-main { font-size: 24px; font-weight: 700; }
+.tolk-btn .who-sub { font-size: 16px; opacity: .9; }
+.tolk-ik { background: var(--primary); }
+.tolk-klant { background: var(--ink); }
+.tolk-btn.recording { background: #b3261e; animation: pulse 1.2s infinite; }
+.tolk-status { min-height: 1.4em; font-size: 17px; color: var(--muted); margin: 8px 0 0; }
+.tolk-result { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--primary); border-radius: 14px; padding: 14px 16px; }
+.tolk-result.from-client { border-left-color: var(--ink); }
+.tolk-label { font-size: 14px; color: var(--muted); }
+.tolk-result .big-phrase { margin: 6px 0 10px; }
+.tolk-result .big-phrase[dir="rtl"] { text-align: right; }
+.type-box { margin: 4px 0 8px; }
+.type-box summary { cursor: pointer; color: var(--primary-dark); font-weight: 700; font-size: 15px; padding: 6px 0; }

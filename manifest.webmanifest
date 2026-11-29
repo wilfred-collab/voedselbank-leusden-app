@@ -3,7 +3,7 @@
   "short_name": "Voedselbank",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "browser",
   "background_color": "#faf7f3",
   "theme_color": "#ee7203",
   "lang": "nl",
