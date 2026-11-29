@@ -430,7 +430,12 @@
   // ("Klant antwoordt"), begint de opname van de klant meteen.
   function showRecorder(startWho) {
     const l = lang();
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    // Op een iPhone werkt de spraakherkenning van de browser NIET als de app via
+    // het icoon op het beginscherm is geopend. Dan gebruiken we de microfoon van
+    // het toetsenbord (dicteren) en tikt u daarna op Vertaal.
+    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const iosIcon = isIOS && (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches);
+    const SR = iosIcon ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
     let who = "ik";
     let showingCurrent = false;
     overlay.hidden = false;
@@ -439,13 +444,15 @@
         <div class="sheet-head"><h2>Tolk · ${esc(l.dutch)}</h2><button class="btn-outline" data-act="close">Sluiten</button></div>
         <p class="hint">Tik op wie er gaat praten. De app vertaalt het direct. Laat de klant geen namen, adressen of bedragen inspreken: het geluid gaat voor de herkenning naar Google.</p>
         <div class="card">
-          ${SR ? `<div class="who-row">
-              <button class="who-btn" data-who="ik"><span class="who-main">Ik spreek</span><span class="who-sub">Nederlands</span></button>
-              <button class="who-btn" data-who="klant"><span class="who-main">Klant spreekt</span><span class="who-sub" dir="${l.dir}">${esc(l.name)}</span></button>
-            </div>`
-               : `<div class="notice">Inspreken werkt niet in deze browser. Typ de vraag in het Nederlands.</div>`}
+          <div class="who-row">
+            <button class="who-btn" data-who="ik"><span class="who-main">Ik spreek</span><span class="who-sub">Nederlands</span></button>
+            <button class="who-btn" data-who="klant"><span class="who-main">Klant spreekt</span><span class="who-sub" dir="${l.dir}">${esc(l.name)}</span></button>
+          </div>
+          ${SR ? "" : iosIcon
+            ? `<div class="notice">Op de iPhone werkt de opnameknop niet als de app via het icoon is geopend. Zo spreekt u toch in: tik op wie er praat, tik in het tekstvak en gebruik de <b>microfoon onderaan het toetsenbord</b>. Tik daarna op Vertaal. Voor de klant kiest u eerst met het wereldbolletje op het toetsenbord de taal van de klant.</div>`
+            : `<div class="notice">Inspreken werkt niet in deze browser. Tik op wie er praat en typ de tekst, of gebruik de microfoon van het toetsenbord. Tik daarna op Vertaal.</div>`}
           <textarea id="rec-text" rows="2" placeholder="Bijvoorbeeld: Eet u graag rijst?"></textarea>
-          <label class="check-row"><input type="checkbox" id="rec-auto" checked> Direct vertalen na het inspreken</label>
+          <label class="check-row" ${SR ? "" : "hidden"}><input type="checkbox" id="rec-auto" checked> Direct vertalen na het inspreken</label>
           <div class="speak-row">
             <button class="btn-secondary" data-act="translate">Vertaal</button>
           </div>
@@ -495,15 +502,22 @@
 
     function startRec(w) {
       if (recognition) { recognition.stop(); return; }
-      if (!SR) { box.focus(); return; }
+      if (!SR) {
+        // Geen opnameknop: alleen de richting kiezen en het tekstvak klaarzetten.
+        if (showingCurrent || w !== who) { box.value = ""; result.innerHTML = ""; showingCurrent = false; renderHistory(); }
+        who = w; markWho(false); box.focus();
+        status(who === "klant" ? "Laat de klant typen of inspreken via het toetsenbord. Tik daarna op Vertaal." : "Typ of spreek in via het toetsenbord. Tik daarna op Vertaal.");
+        return;
+      }
       stopAll();
       // Na een vertaling, of bij wisselen van spreker, begint u met een leeg veld.
       if (showingCurrent || w !== who) {
         box.value = ""; result.innerHTML = ""; showingCurrent = false; renderHistory();
       }
       who = w;
-      let hadError = false;
+      let hadError = false, started = false, stuck = false;
       recognition = new SR();
+      recognition.onstart = () => { started = true; };
       recognition.lang = who === "klant" ? l.listen : "nl-NL";
       recognition.interimResults = true;
       recognition.continuous = false;
@@ -515,7 +529,8 @@
       };
       recognition.onerror = (e) => {
         hadError = true;
-        status(e.error === "not-allowed" ? "Geef de browser toestemming om de microfoon te gebruiken."
+        if (stuck) return;
+        status(e.error === "not-allowed" || e.error === "service-not-allowed" ? "Inspreken is op dit toestel niet toegestaan. Geef de browser toestemming voor de microfoon, of gebruik de microfoon van het toetsenbord en tik daarna op Vertaal."
              : e.error === "no-speech" ? "Er werd niets gehoord. Probeer het nog eens."
              : e.error === "language-not-supported" ? "Deze browser kan deze taal niet herkennen. Typ de tekst."
              : e.error === "aborted" ? ""
@@ -526,7 +541,16 @@
         markWho(false);
         if (!hadError && auto.checked && box.value.trim()) translate();
       };
-      recognition.start();
+      const rec = recognition;
+      try { rec.start(); } catch (e) { recognition = null; status("Inspreken start niet op dit toestel. Typ de tekst of gebruik de microfoon van het toetsenbord."); box.focus(); return; }
+      // Start de opname na 4 seconden nog steeds niet, dan melden we dat in plaats van stil te blijven.
+      setTimeout(() => {
+        if (!started && recognition === rec) {
+          stuck = true; rec.abort(); recognition = null; markWho(false);
+          status("Inspreken start niet op dit toestel. Typ de tekst of gebruik de microfoon van het toetsenbord. Tik daarna op Vertaal.");
+          box.focus();
+        }
+      }, 4000);
       markWho(true);
       status(who === "klant" ? "De klant kan nu spreken..." : "Spreek nu uw vraag in...");
     }
@@ -587,7 +611,7 @@
     overlay.querySelector('[data-act="translate"]').onclick = translate;
     markWho(false);
     renderHistory();
-    if (startWho === "klant" && SR) startRec("klant");
+    if (startWho === "klant") startRec("klant");
     else if (!SR) box.focus();
   }
 
