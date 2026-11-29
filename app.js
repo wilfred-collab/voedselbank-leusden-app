@@ -72,20 +72,45 @@
     player.play().catch(fallback);
   }
 
+  // De iPhone laat de app pas voorlezen nadat iemand op een knop heeft getikt.
+  // Daarom "ontgrendelen" we het voorlezen bij elke tik in de tolk met een
+  // stil fragment. Daarna mag de vertaling ook later automatisch worden voorgelezen.
+  let speechUnlocked = false;
+  function unlockSpeech() {
+    if (!window.speechSynthesis || speechUnlocked) return;
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0;
+    speechSynthesis.speak(u);
+    speechUnlocked = true;
+  }
+  // Is er een stem voor deze taal, of weten we dat (nog) niet omdat het toestel
+  // zijn stemmenlijst niet heeft doorgegeven? Dan tonen we de voorleesknoppen.
+  function canSpeak() {
+    if (!window.speechSynthesis) return false;
+    if (!voices.length) loadVoices();
+    return !!findVoice(lang().speech) || !voices.length;
+  }
+
   function ttsSpeak(text, slow) {
     if (!window.speechSynthesis) return false;
+    if (!voices.length) loadVoices();
     const v = findVoice(lang().speech);
     // Zonder stem voor deze taal lezen we NIET voor: anders probeert de
     // Nederlandse stem de buitenlandse tekst te lezen en hoor je alleen
-    // losse leestekens ("punt, punt").
-    if (!v) return false;
-    speechSynthesis.cancel();
+    // losse leestekens ("punt, punt"). Uitzondering: geeft het toestel geen
+    // stemmenlijst door (komt voor op de iPhone), dan laten we het toestel
+    // zelf een stem kiezen op basis van de taal.
+    if (!v && voices.length) return false;
     const u = new SpeechSynthesisUtterance(text);
-    u.voice = v;
-    u.lang = v.lang; // exact dezelfde taalcode als de stem, anders kiest de browser soms de standaardstem
+    if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = lang().speech; }
     u.rate = slow ? 0.7 : 0.95;
-    // Korte pauze na cancel(): sommige browsers slaan het volgende fragment anders over.
-    setTimeout(() => speechSynthesis.speak(u), 60);
+    if (speechSynthesis.speaking || speechSynthesis.pending) {
+      // Korte pauze na cancel(): sommige browsers slaan het volgende fragment anders over.
+      speechSynthesis.cancel();
+      setTimeout(() => speechSynthesis.speak(u), 60);
+    } else {
+      speechSynthesis.speak(u);
+    }
     return true;
   }
 
@@ -569,7 +594,7 @@
         // In de geschiedenis staat altijd het Nederlands (nl) en de taal van de klant (tr).
         state.convo.unshift(fromClient ? { who: "klant", nl: out, tr: text } : { who: "ik", nl: text, tr: out });
         showingCurrent = true; renderHistory();
-        const hasV = !!findVoice(l.speech);
+        const hasV = canSpeak();
         const nextRow = `
           <div class="speak-row">
             <button class="btn-primary next-btn" data-next="ik">Volgende vraag</button>
@@ -607,8 +632,11 @@
       }
     }
 
-    whoBtns.forEach((b) => (b.onclick = () => startRec(b.dataset.who)));
-    overlay.querySelector('[data-act="translate"]').onclick = translate;
+    whoBtns.forEach((b) => (b.onclick = () => { unlockSpeech(); startRec(b.dataset.who); }));
+    overlay.querySelector('[data-act="translate"]').onclick = () => { unlockSpeech(); translate(); };
+    // Elke tik in het tolkvenster geeft het voorlezen vrij (nodig op de iPhone).
+    overlay.addEventListener("touchend", unlockSpeech, { passive: true });
+    overlay.addEventListener("click", unlockSpeech);
     markWho(false);
     renderHistory();
     if (startWho === "klant") startRec("klant");
