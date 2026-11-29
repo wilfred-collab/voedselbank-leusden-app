@@ -369,8 +369,42 @@
   let recognition = null;
   const translators = {};
 
+  // Vertalen gaat in twee stappen:
+  // 1. Google Chrome op laptop of computer: de ingebouwde vertaler (op het apparaat zelf).
+  // 2. Lukt dat niet (telefoon, Safari, andere browser): de gratis dienst MyMemory
+  //    via internet. Geen account of sleutel nodig.
+  // Vul hieronder een algemeen e-mailadres van de stichting in voor een hogere
+  // daglimiet bij MyMemory (50.000 in plaats van 5.000 tekens per dag per toestel).
+  // Let op: dit adres is zichtbaar voor iedereen die de app bekijkt.
+  const MYMEMORY_EMAIL = "";
+
   async function translateText(text, source, target, onStatus) {
-    if (!("Translator" in self)) throw new Error("geen-vertaler");
+    if ("Translator" in self) {
+      try { return await translateBuiltIn(text, source, target, onStatus); }
+      catch (e) { /* valt terug op MyMemory */ }
+    }
+    return translateMyMemory(text, source, target);
+  }
+
+  async function translateMyMemory(text, source, target) {
+    if (!navigator.onLine) throw new Error("offline");
+    if (text.length > 500) throw new Error("te-lang");
+    const url = new URL("https://api.mymemory.translated.net/get");
+    url.searchParams.set("q", text);
+    url.searchParams.set("langpair", source + "|" + target);
+    if (MYMEMORY_EMAIL) url.searchParams.set("de", MYMEMORY_EMAIL);
+    let data;
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      data = await res.json();
+    } catch (e) { throw new Error("dienst-onbereikbaar"); }
+    if (data.quotaFinished || data.responseStatus == 429) throw new Error("limiet");
+    if (data.responseStatus != 200 || !data.responseData) throw new Error("dienst-fout");
+    // MyMemory zet soms losse leestekens of streepjes vooraan; die halen we weg.
+    return String(data.responseData.translatedText).replace(/^[\s\-–—]+/, "").trim();
+  }
+
+  async function translateBuiltIn(text, source, target, onStatus) {
     const opts = { sourceLanguage: source, targetLanguage: target };
     // Sommige browsers hebben de vertaalfunctie wel, maar reageren niet: stop na 15 seconden.
     const av = await Promise.race([
@@ -397,7 +431,6 @@
   function showRecorder(startWho) {
     const l = lang();
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const canTranslate = "Translator" in self;
     let who = "ik";
     let showingCurrent = false;
     overlay.hidden = false;
@@ -405,7 +438,6 @@
       <div class="sheet" role="dialog" aria-label="Tolk">
         <div class="sheet-head"><h2>Tolk · ${esc(l.dutch)}</h2><button class="btn-outline" data-act="close">Sluiten</button></div>
         <p class="hint">Tik op wie er gaat praten. De app vertaalt het direct. Laat de klant geen namen, adressen of bedragen inspreken: het geluid gaat voor de herkenning naar Google.</p>
-        ${canTranslate ? "" : `<div class="notice">Live vertalen werkt (nog) alleen in Google Chrome op een laptop of computer, niet op een telefoon en niet in Safari.</div>`}
         <div class="card">
           ${SR ? `<div class="who-row">
               <button class="who-btn" data-who="ik"><span class="who-main">Ik spreek</span><span class="who-sub">Nederlands</span></button>
@@ -541,13 +573,13 @@
           x.addEventListener("click", () => startRec(x.dataset.next)));
         if (!fromClient && hasV) ttsSpeak(out, false);
       } catch (err) {
-        status(err.message === "geen-vertaler"
-          ? "Live vertalen werkt (nog) alleen in Google Chrome op een laptop of computer."
-          : err.message === "geen-reactie"
-          ? "De vertaalfunctie van deze browser reageert niet. Open de app in Google Chrome op een laptop of computer."
-          : err.message === "taal-niet-beschikbaar"
-          ? "Deze taal kan de browser niet vertalen."
-          : "Vertalen lukte niet. Controleer de internetverbinding voor het eerste downloaden van het taalpakket.");
+        status(err.message === "offline" || err.message === "dienst-onbereikbaar"
+          ? "Vertalen lukte niet. Voor de tolk is internet nodig. Controleer de verbinding en probeer het opnieuw."
+          : err.message === "limiet"
+          ? "De gratis vertaallimiet voor vandaag is op. Gebruik de vaste vragen of probeer het morgen weer."
+          : err.message === "te-lang"
+          ? "Deze tekst is te lang om in één keer te vertalen. Spreek een kortere zin in."
+          : "Vertalen lukte niet. Probeer het opnieuw of gebruik de vaste vragen.");
       }
     }
 
